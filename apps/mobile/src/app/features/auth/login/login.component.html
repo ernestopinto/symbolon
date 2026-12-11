@@ -1,0 +1,66 @@
+<section class="pt-4 space-y-6">
+  <div class="space-y-2">
+    <h1 class="text-3xl text-ink leading-tight">Welcome back.</h1>
+    <p class="text-sm text-ink-muted">
+      Meet through things. Connect through meaning.
+    </p>
+  </div>
+
+  @if (auth.errorMessage(); as error) {
+    <div
+      role="alert"
+      class="rounded-xl border border-clay/40 bg-clay/10 px-4 py-3 text-sm text-ink"
+    >
+      {{ error }}
+    </div>
+  }
+
+  <form [formGroup]="form" (ngSubmit)="onSubmit()" class="space-y-4">
+    <div class="space-y-1.5">
+      <label for="login-email" class="block text-xs font-medium uppercase tracking-wider text-ink-muted">
+        Email
+      </label>
+      <input
+        id="login-email"
+        type="email"
+        formControlName="email"
+        autocomplete="email"
+        class="w-full rounded-xl border border-sand bg-paper-soft px-4 py-3 text-sm text-ink focus:border-forest focus:outline-none"
+        placeholder="you@example.com"
+      />
+    </div>
+
+    <div class="space-y-1.5">
+      <label for="login-password" class="block text-xs font-medium uppercase tracking-wider text-ink-muted">
+        Password
+      </label>
+      <input
+        id="login-password"
+        type="password"
+        formControlName="password"
+        autocomplete="current-password"
+        class="w-full rounded-xl border border-sand bg-paper-soft px-4 py-3 text-sm text-ink focus:border-forest focus:outline-none"
+        placeholder="Your password"
+      />
+    </div>
+
+    <button
+      type="submit"
+      [disabled]="auth.isLoading()"
+      class="w-full rounded-xl bg-forest px-5 py-3.5 text-sm font-medium text-paper hover:bg-forest-dark disabled:opacity-60 transition-colors cursor-pointer"
+    >
+      @if (auth.isLoading()) {
+        Signing in...
+      } @else {
+        Sign in
+      }
+    </button>
+  </form>
+
+  <p class="text-center text-sm text-ink-muted">
+    New to Symbolon?
+    <a routerLink="/register" class="font-medium text-forest underline underline-offset-4">
+      Create an account
+    </a>
+  </p>
+</section>

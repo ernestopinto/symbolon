@@ -1,0 +1,166 @@
+<section class="pt-3 space-y-6">
+  @if (auth.currentUser(); as user) {
+    <div class="rounded-2xl border border-sand/70 bg-paper-soft p-5 space-y-3">
+      <div class="flex items-start justify-between gap-3">
+        <div>
+          <span class="inline-block rounded-full bg-forest/10 px-3 py-1 text-xs font-medium text-forest">
+            {{ user.Profile?.CoarseRegionLabel ?? 'Region unset' }}
+          </span>
+          <h1 class="mt-2 text-2xl text-ink">
+            {{ user.Profile?.DisplayName }}, {{ user.Profile?.Age }}
+          </h1>
+          <p class="text-xs text-ink-muted">{{ user.Email }}</p>
+        </div>
+
+        <button
+          type="button"
+          (click)="onLogout()"
+          [disabled]="auth.isLoading()"
+          class="rounded-lg border border-sand px-3 py-1.5 text-xs font-medium text-ink-muted hover:text-ink transition-colors cursor-pointer"
+        >
+          Sign out
+        </button>
+      </div>
+
+      <p class="text-xs text-ink-muted">
+        Roles (Issuer / Seeker) are assigned per discovery. Your exact location is never shared.
+      </p>
+    </div>
+
+    @if (statusBanner(); as message) {
+      <div class="rounded-xl border border-forest/30 bg-forest/10 px-4 py-3 text-sm text-forest">
+        {{ message }}
+      </div>
+    }
+
+    @if (auth.errorMessage(); as error) {
+      <div role="alert" class="rounded-xl border border-clay/40 bg-clay/10 px-4 py-3 text-sm text-ink">
+        {{ error }}
+      </div>
+    }
+
+    @if (localPhotoError(); as photoError) {
+      <div role="alert" class="rounded-xl border border-clay/40 bg-clay/10 px-4 py-3 text-sm text-ink">
+        {{ photoError }}
+      </div>
+    }
+
+    <div class="space-y-3">
+      <div class="flex items-center justify-between">
+        <h2 class="text-lg text-ink">Profile photos</h2>
+        <span class="text-xs text-ink-muted">
+          {{ user.Profile?.Photos?.length ?? 0 }} / 3
+        </span>
+      </div>
+
+      <div class="grid grid-cols-3 gap-3">
+        @for (photo of user.Profile?.Photos ?? []; track photo.Uuid) {
+          <div class="relative aspect-square overflow-hidden rounded-xl border border-sand bg-sand/30">
+            <img
+              [src]="photo.Url"
+              alt="Profile photo"
+              class="h-full w-full object-cover"
+            />
+            <button
+              type="button"
+              (click)="onDeletePhoto(photo.Uuid)"
+              [disabled]="auth.isLoading()"
+              aria-label="Remove photo"
+              class="absolute top-1.5 right-1.5 rounded-full bg-ink/80 px-2 py-0.5 text-xs text-paper hover:bg-ink cursor-pointer"
+            >
+              ×
+            </button>
+          </div>
+        }
+
+        @if (canUploadMore()) {
+          <label
+            class="flex aspect-square flex-col items-center justify-center rounded-xl border border-dashed border-sand bg-paper-soft text-center text-xs text-ink-muted hover:border-forest hover:text-forest transition-colors cursor-pointer"
+          >
+            <span class="text-lg leading-none">+</span>
+            <span class="mt-1">Add photo</span>
+            <input
+              type="file"
+              accept="image/jpeg,image/png,image/webp"
+              (change)="onPhotoSelected($event)"
+              class="hidden"
+            />
+          </label>
+        }
+      </div>
+    </div>
+
+    <form [formGroup]="form" (ngSubmit)="onSaveProfile()" class="space-y-4">
+      <h2 class="text-lg text-ink">Edit profile</h2>
+
+      <div class="space-y-1.5">
+        <label for="me-name" class="block text-xs font-medium uppercase tracking-wider text-ink-muted">
+          Display name
+        </label>
+        <input
+          id="me-name"
+          type="text"
+          formControlName="displayName"
+          maxlength="60"
+          class="w-full rounded-xl border border-sand bg-paper-soft px-4 py-3 text-sm text-ink focus:border-forest focus:outline-none"
+        />
+      </div>
+
+      <div class="space-y-1.5">
+        <label for="me-region" class="block text-xs font-medium uppercase tracking-wider text-ink-muted">
+          Coarse region
+        </label>
+        <select
+          id="me-region"
+          formControlName="coarseRegionCode"
+          class="w-full rounded-xl border border-sand bg-paper-soft px-3 py-3 text-sm text-ink focus:border-forest focus:outline-none"
+        >
+          @for (region of auth.regions(); track region.Code) {
+            <option [value]="region.Code">{{ region.Label }}</option>
+          }
+        </select>
+      </div>
+
+      <div class="space-y-1.5">
+        <label for="me-bio" class="block text-xs font-medium uppercase tracking-wider text-ink-muted">
+          Short description
+        </label>
+        <textarea
+          id="me-bio"
+          formControlName="bio"
+          rows="3"
+          maxlength="500"
+          class="w-full rounded-xl border border-sand bg-paper-soft px-4 py-3 text-sm text-ink focus:border-forest focus:outline-none"
+        ></textarea>
+      </div>
+
+      <div class="space-y-1.5">
+        <label for="me-interests" class="block text-xs font-medium uppercase tracking-wider text-ink-muted">
+          Interests (comma-separated, up to 8)
+        </label>
+        <input
+          id="me-interests"
+          type="text"
+          formControlName="interestsText"
+          class="w-full rounded-xl border border-sand bg-paper-soft px-4 py-3 text-sm text-ink focus:border-forest focus:outline-none"
+        />
+      </div>
+
+      <button
+        type="submit"
+        [disabled]="auth.isLoading()"
+        class="w-full rounded-xl bg-forest px-5 py-3.5 text-sm font-medium text-paper hover:bg-forest-dark disabled:opacity-60 transition-colors cursor-pointer"
+      >
+        @if (auth.isLoading()) {
+          Saving...
+        } @else {
+          Save profile
+        }
+      </button>
+    </form>
+  } @else {
+    <div class="py-12 text-center text-sm text-ink-muted">
+      Loading your profile...
+    </div>
+  }
+</section>

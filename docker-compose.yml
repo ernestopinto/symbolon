@@ -1,0 +1,21 @@
+services:
+  postgres:
+    image: postgis/postgis:16-3.4-alpine
+    container_name: symbolon-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-symbolon}
+      POSTGRES_USER: ${POSTGRES_USER:-symbolon}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-symbolon_local_dev}
+    ports:
+      - "${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - symbolon_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-symbolon} -d ${POSTGRES_DB:-symbolon}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+volumes:
+  symbolon_pgdata:

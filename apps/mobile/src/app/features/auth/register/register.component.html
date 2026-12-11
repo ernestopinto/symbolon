@@ -1,0 +1,152 @@
+<section class="pt-4 space-y-6">
+  <div class="space-y-2">
+    <h1 class="text-3xl text-ink leading-tight">Begin a discovery.</h1>
+    <p class="text-sm text-ink-muted">
+      Only your coarse region, age, and up to three photos are ever shared. Your exact location stays private.
+    </p>
+  </div>
+
+  @if (auth.errorMessage(); as error) {
+    <div
+      role="alert"
+      class="rounded-xl border border-clay/40 bg-clay/10 px-4 py-3 text-sm text-ink"
+    >
+      {{ error }}
+    </div>
+  }
+
+  <form [formGroup]="form" (ngSubmit)="onSubmit()" class="space-y-4">
+    <div class="space-y-1.5">
+      <label for="reg-name" class="block text-xs font-medium uppercase tracking-wider text-ink-muted">
+        Display name
+      </label>
+      <input
+        id="reg-name"
+        type="text"
+        formControlName="displayName"
+        maxlength="60"
+        class="w-full rounded-xl border border-sand bg-paper-soft px-4 py-3 text-sm text-ink focus:border-forest focus:outline-none"
+        placeholder="Ana"
+      />
+    </div>
+
+    <div class="space-y-1.5">
+      <label for="reg-email" class="block text-xs font-medium uppercase tracking-wider text-ink-muted">
+        Email (private)
+      </label>
+      <input
+        id="reg-email"
+        type="email"
+        formControlName="email"
+        autocomplete="email"
+        class="w-full rounded-xl border border-sand bg-paper-soft px-4 py-3 text-sm text-ink focus:border-forest focus:outline-none"
+        placeholder="you@example.com"
+      />
+    </div>
+
+    <div class="grid grid-cols-2 gap-3">
+      <div class="space-y-1.5">
+        <label for="reg-dob" class="block text-xs font-medium uppercase tracking-wider text-ink-muted">
+          Birth date (18+)
+        </label>
+        <input
+          id="reg-dob"
+          type="date"
+          formControlName="birthDate"
+          class="w-full rounded-xl border border-sand bg-paper-soft px-3 py-3 text-sm text-ink focus:border-forest focus:outline-none"
+        />
+      </div>
+
+      <div class="space-y-1.5">
+        <label for="reg-region" class="block text-xs font-medium uppercase tracking-wider text-ink-muted">
+          Coarse region
+        </label>
+        <select
+          id="reg-region"
+          formControlName="coarseRegionCode"
+          class="w-full rounded-xl border border-sand bg-paper-soft px-3 py-3 text-sm text-ink focus:border-forest focus:outline-none"
+        >
+          @if (auth.regions().length > 0) {
+            @for (region of auth.regions(); track region.Code) {
+              <option [value]="region.Code">{{ region.Label }}</option>
+            }
+          } @else {
+            <option value="PT-PORTO">Porto region</option>
+          }
+        </select>
+      </div>
+    </div>
+
+    <div class="space-y-1.5">
+      <label for="reg-bio" class="block text-xs font-medium uppercase tracking-wider text-ink-muted">
+        Short description
+      </label>
+      <textarea
+        id="reg-bio"
+        formControlName="bio"
+        rows="3"
+        maxlength="500"
+        class="w-full rounded-xl border border-sand bg-paper-soft px-4 py-3 text-sm text-ink focus:border-forest focus:outline-none"
+        placeholder="A few words about what sparks your curiosity..."
+      ></textarea>
+    </div>
+
+    <div class="space-y-1.5">
+      <label for="reg-interests" class="block text-xs font-medium uppercase tracking-wider text-ink-muted">
+        Interests (comma-separated, up to 8)
+      </label>
+      <input
+        id="reg-interests"
+        type="text"
+        formControlName="interestsText"
+        class="w-full rounded-xl border border-sand bg-paper-soft px-4 py-3 text-sm text-ink focus:border-forest focus:outline-none"
+        placeholder="Photography, ceramics, cinema"
+      />
+    </div>
+
+    <div class="space-y-1.5">
+      <label for="reg-password" class="block text-xs font-medium uppercase tracking-wider text-ink-muted">
+        Password (min 10 chars, letters & numbers)
+      </label>
+      <input
+        id="reg-password"
+        type="password"
+        formControlName="password"
+        autocomplete="new-password"
+        class="w-full rounded-xl border border-sand bg-paper-soft px-4 py-3 text-sm text-ink focus:border-forest focus:outline-none"
+      />
+    </div>
+
+    <div class="space-y-1.5">
+      <label for="reg-password-confirm" class="block text-xs font-medium uppercase tracking-wider text-ink-muted">
+        Confirm password
+      </label>
+      <input
+        id="reg-password-confirm"
+        type="password"
+        formControlName="passwordConfirmation"
+        autocomplete="new-password"
+        class="w-full rounded-xl border border-sand bg-paper-soft px-4 py-3 text-sm text-ink focus:border-forest focus:outline-none"
+      />
+    </div>
+
+    <button
+      type="submit"
+      [disabled]="auth.isLoading()"
+      class="w-full rounded-xl bg-forest px-5 py-3.5 text-sm font-medium text-paper hover:bg-forest-dark disabled:opacity-60 transition-colors cursor-pointer"
+    >
+      @if (auth.isLoading()) {
+        Creating account...
+      } @else {
+        Create account
+      }
+    </button>
+  </form>
+
+  <p class="text-center text-sm text-ink-muted">
+    Already have an account?
+    <a routerLink="/login" class="font-medium text-forest underline underline-offset-4">
+      Sign in
+    </a>
+  </p>
+</section>
