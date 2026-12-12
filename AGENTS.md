@@ -24,6 +24,11 @@ Follow a strict ticket-first workflow for all feature, architecture, and experim
 2. **Discuss & align:** Review and refine scope, technical notes, risks, and Acceptance Criteria with the user until explicitly agreed (`Ready`). **Do not write implementation code before agreement.**
 3. **Implement & verify:** Build strictly within the agreed ticket scope, verify every Acceptance Criterion, and update the ticket status (`In Progress` → `Done`).
 
+## Branching & CI/CD Flow (Confirmed 11 Dec 2026)
+- **Active development branch:** `develop` (never switch branches automatically; never commit or push unless explicitly requested).
+- **Release & CI/CD pipeline (GitHub → DigitalOcean):** Develop on `develop` → commit & push `develop` → open PR & merge `develop` into `main` on GitHub → deploy from `main` to DigitalOcean.
+- When implementing GitHub Actions CI/CD, run automated tests/builds/linting on `develop` & PRs to `main`, pin workflow actions safely, and trigger DigitalOcean deployment on merges to `main`.
+
 ## Security-by-Design (Mandatory on Every Ticket & Implementation)
 Apply OWASP Top 10:2025, OWASP API Top 10, and CWE Top 25 controls as a first-class part of every ticket (`In Scope`, `Security Checks`, and `Acceptance Criteria`):
 - **XSS:** Framework auto-escaping only (never `innerHTML`, `bypassSecurityTrust*`, or `{!! !!}` with untrusted input), plain-text validation on user fields, strict `Content-Security-Policy`, `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`.
@@ -40,7 +45,7 @@ Apply OWASP Top 10:2025, OWASP API Top 10, and CWE Top 25 controls as a first-cl
 - **Auth & CORS for Capacitor:** Account for native Capacitor origins (`capacitor://localhost`, `https://localhost`) alongside web PWA origins; avoid fragile cross-site cookie assumptions on iOS WKWebView and maintain strict explicit CORS allowlists.
 - **Physical validation != social acceptance:** Interpretation dismissal closes the discovery while the finder keeps the gift (no second-place winner). Chat stays locked until one complete reciprocal cycle (2 opposite validated rounds) plus mutual opt-in.
 - **Core differentiators to protect (from Competitive Landscape v1.0):** (1) **Same-person reciprocity** (relationship between two people, not an object travelling across random finders like GeoTraders/RoxGeo) and (2) **communication gated by physical exchanges**. Category framing: *physical-first social discovery*.
-- **Design tension (effort vs. meaning):** Keep discovery, capture, notifications (pending/resolved claims), and journey states low-friction and clear; begin pilot validation with human-in-the-loop review before automating PoD approval.
+- **Design tension (effort vs. meaning):** Keep discovery, capture, notifications (pending/resolved claims), and journey states low-friction and clear; issuer placements auto-approve upon passing automated server checks (`DEC-011`, no manual pre-publication queue), while physical validity is verified on the Seeker's find snapshot (PoD), reserving human review for reports/disputes/flags.
 
 ## Visual Identity Reference
 - Palette: Forest `#2D4A3B`, Paper `#F4F0E7`, Sand `#DCC7A0`, Clay `#B67850`, Ink `#25312B`.

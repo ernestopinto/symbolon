@@ -1,25 +1,113 @@
 <div class="min-h-screen bg-paper text-ink flex flex-col">
-  <header class="w-full max-w-md mx-auto px-5 pt-6 pb-3 flex items-center justify-between">
-    <a routerLink="/me" class="font-serif text-2xl tracking-tight text-forest font-semibold">
+  <header class="w-full max-w-md mx-auto px-5 pt-6 pb-3 flex items-center justify-between gap-2">
+    <a routerLink="/discover" class="font-serif text-2xl tracking-tight text-forest font-semibold shrink-0">
       symbolon.
     </a>
-    <span class="text-xs uppercase tracking-widest text-ink-muted">POC</span>
+
+    <div class="flex items-center gap-2 min-w-0">
+      @if (auth.isAuthenticated() && unreadSummary().UnreadMessagesCount > 0) {
+        <a
+          routerLink="/journeys"
+          [queryParams]="
+            unreadSummary().LatestJourneyUuid
+              ? { journey: unreadSummary().LatestJourneyUuid }
+              : null
+          "
+          class="inline-flex items-center gap-1.5 rounded-full bg-clay px-3 py-1 text-[11px] font-medium text-paper shadow-sm hover:opacity-90 transition-opacity truncate"
+        >
+          <span class="h-2 w-2 shrink-0 rounded-full bg-paper animate-pulse"></span>
+          <span class="truncate">
+            {{ unreadSummary().UnreadMessagesCount }}
+            {{ unreadSummary().UnreadMessagesCount === 1 ? 'new message' : 'new messages' }}
+            @if (unreadSummary().LatestSenderName; as sender) {
+              · {{ sender }}
+            }
+          </span>
+        </a>
+      }
+
+      @if (isModerator()) {
+        <a
+          routerLink="/admin/moderation"
+          routerLinkActive="bg-clay text-paper"
+          class="shrink-0 rounded-full border border-clay/50 px-2.5 py-0.5 text-[11px] font-medium text-clay hover:bg-clay/10 transition-colors"
+        >
+          Review
+        </a>
+      }
+      <span class="shrink-0 text-xs uppercase tracking-widest text-ink-muted">POC</span>
+    </div>
   </header>
 
   <main class="flex-1 w-full max-w-md mx-auto px-5 pb-24">
+    @if (auth.isAuthenticated() && unreadSummary().PendingMeetingsCount > 0) {
+      <div class="mb-4 rounded-2xl border-2 border-clay/60 bg-clay/10 px-4 py-3 flex items-center justify-between gap-3 shadow-sm">
+        <div class="min-w-0 space-y-0.5">
+          <p class="text-[10px] font-semibold uppercase tracking-widest text-clay">
+            Find Me Proposal
+          </p>
+          <p class="text-xs font-medium text-ink truncate">
+            {{ unreadSummary().LatestMeetingProposerName ?? 'Your partner' }} invited you to meet
+            @if (unreadSummary().LatestMeetingPlaceLabel; as place) {
+              · {{ place }}
+            }
+          </p>
+        </div>
+        <a
+          routerLink="/journeys"
+          [queryParams]="
+            unreadSummary().LatestMeetingJourneyUuid
+              ? { journey: unreadSummary().LatestMeetingJourneyUuid }
+              : null
+          "
+          class="shrink-0 rounded-xl bg-clay px-3 py-1.5 text-[11px] font-medium text-paper hover:opacity-90 transition-opacity"
+        >
+          Review
+        </a>
+      </div>
+    }
     <router-outlet />
   </main>
 
   @if (auth.isAuthenticated()) {
     <nav
       aria-label="Primary navigation"
-      class="fixed bottom-0 inset-x-0 bg-paper-soft border-t border-sand/60"
+      class="fixed bottom-0 inset-x-0 bg-paper-soft border-t border-sand/60 z-20"
     >
       <div class="max-w-md mx-auto px-4 py-3 flex items-center justify-between text-xs font-medium">
-        <span class="text-ink-muted/50 cursor-not-allowed">Discover</span>
-        <span class="text-ink-muted/50 cursor-not-allowed">Issue</span>
-        <span class="text-ink-muted/50 cursor-not-allowed">Seek</span>
-        <span class="text-ink-muted/50 cursor-not-allowed">Journeys</span>
+        <a
+          routerLink="/discover"
+          routerLinkActive="text-forest font-semibold"
+          class="text-ink-muted hover:text-forest transition-colors"
+        >
+          Discover
+        </a>
+        <a
+          routerLink="/issue"
+          routerLinkActive="text-forest font-semibold"
+          class="text-ink-muted hover:text-forest transition-colors"
+        >
+          Issue
+        </a>
+        <a
+          routerLink="/seek"
+          routerLinkActive="text-forest font-semibold"
+          class="text-ink-muted hover:text-forest transition-colors"
+        >
+          Seek
+        </a>
+        <a
+          routerLink="/journeys"
+          routerLinkActive="text-forest font-semibold"
+          class="inline-flex items-center gap-1 text-ink-muted hover:text-forest transition-colors"
+        >
+          <span>Journeys</span>
+          @if (totalJourneyAlerts() > 0) {
+            <span class="inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-clay px-1 text-[10px] font-semibold text-paper">
+              {{ totalJourneyAlerts() }}
+            </span>
+          }
+        </a>
         <a
           routerLink="/me"
           routerLinkActive="text-forest font-semibold"

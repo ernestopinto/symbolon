@@ -1,0 +1,944 @@
+<section class="pt-3 space-y-5">
+  <div class="space-y-1.5">
+    <span class="inline-block rounded-full bg-forest/10 px-3 py-0.5 text-[11px] font-medium uppercase tracking-wider text-forest">
+      Reciprocal Journeys
+    </span>
+    <h1 class="text-3xl text-ink leading-tight">First you find something.</h1>
+    <p class="text-sm text-ink-muted">
+      Complete one reciprocal cycle together before opening voluntary chat or a public Find Me meeting.
+    </p>
+  </div>
+
+  @if (statusBanner(); as banner) {
+    <div class="rounded-xl border border-forest/30 bg-forest/10 px-4 py-3 text-sm text-forest">
+      {{ banner }}
+    </div>
+  }
+
+  @if (journeys.errorMessage(); as error) {
+    <div role="alert" class="rounded-xl border border-clay/40 bg-clay/10 px-4 py-3 text-sm text-ink">
+      {{ error }}
+    </div>
+  }
+
+  @if (gpsError(); as geoErr) {
+    <div role="alert" class="rounded-xl border border-clay/40 bg-clay/10 px-4 py-3 text-sm text-ink">
+      {{ geoErr }}
+    </div>
+  }
+
+  @if (journeys.journeys().length > 1) {
+    <div class="flex flex-wrap gap-2">
+      @for (item of journeys.journeys(); track item.Uuid) {
+        <button
+          type="button"
+          (click)="onSelectJourney(item)"
+          [class]="
+            activeJourney()?.Uuid === item.Uuid
+              ? 'inline-flex items-center gap-2 rounded-full bg-forest pl-1.5 pr-3.5 py-1 text-xs font-medium text-paper cursor-pointer'
+              : 'inline-flex items-center gap-2 rounded-full border border-sand bg-paper-soft pl-1.5 pr-3.5 py-1 text-xs text-ink-muted hover:text-ink cursor-pointer'
+          "
+        >
+          @if (item.Partner?.Photos?.length) {
+            <img
+              [src]="item.Partner?.Photos?.[0]?.Url"
+              [alt]="item.Partner?.DisplayName ?? 'Partner'"
+              class="h-6 w-6 rounded-full object-cover border border-paper/40"
+            />
+          } @else {
+            <span class="h-6 w-6 rounded-full bg-sand/70 text-ink flex items-center justify-center font-serif text-[11px]">
+              {{ getInitial(item.Partner?.DisplayName) }}
+            </span>
+          }
+          <span>{{ item.Partner?.DisplayName ?? 'Journey' }} · {{ formatJourneyStatus(item.Status) }}</span>
+          @if (item.Chat.UnreadCount > 0) {
+            <span class="inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-clay px-1 text-[10px] font-semibold text-paper">
+              {{ item.Chat.UnreadCount }}
+            </span>
+          }
+        </button>
+      }
+    </div>
+  }
+
+  @if (activeJourney(); as journey) {
+    <div class="rounded-2xl border border-sand/70 bg-paper-soft p-5 space-y-5">
+      <div class="space-y-3">
+        <div class="flex items-start justify-between gap-3">
+          <div class="flex items-start gap-3 min-w-0">
+            @if (journey.Partner; as partner) {
+              @if (partner.Photos.length > 0) {
+                <div class="flex -space-x-2 shrink-0">
+                  @for (photo of partner.Photos; track photo.Uuid) {
+                    <img
+                      [src]="photo.Url"
+                      [alt]="partner.DisplayName"
+                      class="h-12 w-12 rounded-full object-cover border-2 border-paper-soft"
+                    />
+                  }
+                </div>
+              } @else {
+                <div
+                  class="h-12 w-12 shrink-0 rounded-full bg-forest/15 border border-sand flex items-center justify-center font-serif text-lg text-forest"
+                >
+                  {{ getInitial(partner.DisplayName) }}
+                </div>
+              }
+            }
+            <div class="min-w-0">
+              <span class="inline-block rounded-full bg-forest/10 px-2.5 py-0.5 text-[11px] font-medium text-forest">
+                {{ formatJourneyStatus(journey.Status) }}
+              </span>
+              <h2 class="mt-1 text-xl text-ink">
+                @if (journey.Partner; as partner) {
+                  {{ partner.DisplayName }}, {{ partner.Age }}
+                } @else {
+                  Private Journey
+                }
+              </h2>
+              <p class="text-xs text-ink-muted">
+                {{ journey.Partner?.CoarseRegionLabel }} ·
+                @if (journey.CompletedCyclesCount === 0) {
+                  Cycle 1 in progress
+                } @else {
+                  {{ journey.CompletedCyclesCount }} reciprocal
+                  {{ journey.CompletedCyclesCount === 1 ? 'cycle' : 'cycles' }} completed
+                }
+              </p>
+            </div>
+          </div>
+
+          <button
+            type="button"
+            (click)="onRefreshJourney()"
+            [disabled]="journeys.isLoading()"
+            class="shrink-0 rounded-lg border border-sand px-2.5 py-1.5 text-xs text-ink-muted hover:text-ink cursor-pointer"
+          >
+            Refresh
+          </button>
+        </div>
+
+        @if (journey.Partner; as partner) {
+          @if (partner.Bio || partner.Interests.length > 0) {
+            <div class="rounded-xl bg-paper px-3.5 py-2.5 space-y-1.5">
+              @if (partner.Bio) {
+                <p class="text-xs text-ink/90">{{ partner.Bio }}</p>
+              }
+              @if (partner.Interests.length > 0) {
+                <div class="flex flex-wrap gap-1.5">
+                  @for (tag of partner.Interests; track tag) {
+                    <span class="rounded-full bg-sand/45 px-2.5 py-0.5 text-[11px] text-ink-muted">
+                      {{ tag }}
+                    </span>
+                  }
+                </div>
+              }
+            </div>
+          }
+        }
+      </div>
+
+      @if (journey.Status === JourneyStatus.Paused) {
+        <div class="rounded-xl border border-clay/40 bg-clay/10 p-4 space-y-3">
+          <p class="text-xs text-ink">
+            This journey is paused. Chat and new actions are temporarily suspended until either participant resumes or closes it.
+          </p>
+          <div class="flex gap-2">
+            <button
+              type="button"
+              (click)="onResumeJourney()"
+              [disabled]="journeys.isLoading()"
+              class="flex-1 rounded-xl bg-forest px-4 py-2.5 text-xs font-medium text-paper hover:bg-forest-dark disabled:opacity-40 cursor-pointer"
+            >
+              Resume journey
+            </button>
+            <button
+              type="button"
+              (click)="onCloseJourney()"
+              [disabled]="journeys.isLoading()"
+              class="rounded-xl border border-sand px-4 py-2.5 text-xs text-ink-muted hover:text-ink disabled:opacity-40 cursor-pointer"
+            >
+              Close
+            </button>
+          </div>
+        </div>
+      } @else if (journey.Status === JourneyStatus.Closed) {
+        <div class="rounded-xl border border-sand bg-paper p-4 space-y-1">
+          <p class="text-xs font-medium text-ink">This journey has been closed.</p>
+          @if (journey.CloseReason) {
+            <p class="text-xs text-ink-muted">{{ journey.CloseReason }}</p>
+          }
+        </div>
+      } @else {
+        @if (openRound(); as round) {
+          <div class="border-t border-sand/60 pt-4 space-y-4">
+            <div class="space-y-1">
+              <p class="text-[11px] font-medium uppercase tracking-wider text-forest">
+                Cycle {{ round.CycleNumber }} · Round {{ round.RoundNumber }} of 2
+              </p>
+              @if (round.MyRole === 'issuer') {
+                <h3 class="text-lg text-ink">
+                  @if (round.Discovery && round.Discovery.Status !== DiscoveryStatus.Draft) {
+                    Waiting for {{ journey.Partner?.DisplayName ?? 'your partner' }} to find it.
+                  } @else {
+                    Your turn to leave an object.
+                  }
+                </h3>
+                <p class="text-xs text-ink-muted">
+                  Only {{ journey.Partner?.DisplayName ?? 'your partner' }} can see this private placement.
+                </p>
+              } @else {
+                <h3 class="text-lg text-ink">Your turn to discover.</h3>
+                <p class="text-xs text-ink-muted">
+                  {{ journey.Partner?.DisplayName ?? 'Your partner' }} leaves a private object for you to complete Cycle {{ round.CycleNumber }}.
+                </p>
+              }
+            </div>
+
+            @if (round.MyRole === 'issuer') {
+              @if (round.Discovery === null) {
+                <div class="space-y-3">
+                  <div class="flex items-center justify-between gap-2">
+                    <span class="text-xs font-medium uppercase tracking-wider text-ink-muted">
+                      Tap map to drop private pickup pin
+                    </span>
+                    <button
+                      type="button"
+                      (click)="onCaptureGps()"
+                      [disabled]="isLocating()"
+                      class="rounded-lg border border-sand bg-paper px-2.5 py-1 text-xs text-forest cursor-pointer"
+                    >
+                      {{ isLocating() ? 'Locating...' : 'Center on my GPS' }}
+                    </button>
+                  </div>
+
+                  <app-symbolon-map
+                    [pinnedPoint]="pinnedPoint()"
+                    [userPosition]="userPosition()"
+                    [centerOn]="mapCenter()"
+                    [interactivePin]="true"
+                    (pinChanged)="onPinChanged($event)"
+                  />
+
+                  <form [formGroup]="reciprocalForm" (ngSubmit)="onCreateReciprocalDraft()" class="space-y-3">
+                    <input
+                      type="text"
+                      formControlName="coarseRegionLabel"
+                      maxlength="100"
+                      class="w-full rounded-xl border border-sand bg-paper px-3.5 py-2.5 text-sm text-ink focus:border-forest focus:outline-none"
+                      placeholder="Coarse area (e.g. Porto region)"
+                    />
+
+                    <select
+                      formControlName="category"
+                      class="w-full rounded-xl border border-sand bg-paper px-3 py-2.5 text-sm text-ink focus:border-forest focus:outline-none"
+                    >
+                      @for (cat of discoveries.categories(); track cat.Code) {
+                        <option [value]="cat.Code">{{ cat.Label }}</option>
+                      }
+                    </select>
+
+                    <input
+                      type="text"
+                      formControlName="title"
+                      maxlength="80"
+                      class="w-full rounded-xl border border-sand bg-paper px-3.5 py-2.5 text-sm text-ink focus:border-forest focus:outline-none"
+                      placeholder="Short object label (e.g. Hand-bound pocket poem)"
+                    />
+
+                    <textarea
+                      formControlName="hint"
+                      rows="2"
+                      maxlength="240"
+                      class="w-full rounded-xl border border-sand bg-paper px-3.5 py-2.5 text-sm text-ink focus:border-forest focus:outline-none"
+                      placeholder="Optional placement hint (no personal contact info)"
+                    ></textarea>
+
+                    <label class="flex items-start gap-2.5 rounded-xl border border-sand bg-paper p-3 text-xs text-ink">
+                      <input type="checkbox" formControlName="policyAttested" class="mt-0.5 accent-forest" />
+                      <span>
+                        I confirm this object is clean, low-value (under €10), freely gifted, placed in a safe public spot, and contains no written messages or contact info.
+                      </span>
+                    </label>
+
+                    <button
+                      type="submit"
+                      [disabled]="journeys.isLoading() || pinnedPoint() === null"
+                      class="w-full rounded-xl bg-forest px-4 py-3 text-xs font-medium text-paper hover:bg-forest-dark disabled:opacity-40 cursor-pointer"
+                    >
+                      {{ journeys.isLoading() ? 'Saving...' : 'Save private draft & continue to photo' }}
+                    </button>
+                  </form>
+                </div>
+              } @else if (round.Discovery.Status === DiscoveryStatus.Draft) {
+                <div class="space-y-3">
+                  <p class="text-sm font-medium text-ink">{{ round.Discovery.Object?.Title }}</p>
+
+                  @if (activeRoundPin(); as pin) {
+                    <app-symbolon-map
+                      [pinnedPoint]="pin"
+                      [userPosition]="userPosition()"
+                      [centerOn]="pin"
+                      [interactivePin]="false"
+                    />
+                  }
+
+                  <div class="flex flex-wrap gap-2">
+                    <button
+                      type="button"
+                      (click)="onCaptureGps()"
+                      [disabled]="isLocating() || journeys.isLoading()"
+                      class="flex-1 rounded-xl border border-forest px-3 py-2.5 text-xs font-medium text-forest disabled:opacity-40 cursor-pointer"
+                    >
+                      {{ isLocating() ? 'Locating GPS...' : 'Capture live GPS' }}
+                    </button>
+                    @if (geo.supportsDevSimulation) {
+                      <button
+                        type="button"
+                        (click)="onSimulateGpsAtPin()"
+                        [disabled]="journeys.isLoading()"
+                        class="rounded-xl border border-sand px-3 py-2.5 text-xs text-ink-muted cursor-pointer"
+                      >
+                        Dev: Simulate GPS at pin
+                      </button>
+                    }
+                  </div>
+
+                  @if (distanceToPinMeters() !== null) {
+                    <p [class]="isWithinRange() ? 'text-xs text-forest font-medium' : 'text-xs text-clay font-medium'">
+                      GPS {{ distanceToPinMeters() }}m from pin
+                    </p>
+                  }
+
+                  <app-camera-capture
+                    label="Private placement photograph (EXIF stripped)"
+                    helperText="Stays strictly private — used only to verify your partner's find."
+                    [disabled]="journeys.isLoading()"
+                    (photoReady)="onPhotoReady($event)"
+                  />
+
+                  <button
+                    type="button"
+                    (click)="onSubmitReciprocalPlacement()"
+                    [disabled]="journeys.isLoading() || userPosition() === null || selectedPhoto() === null || !isWithinRange()"
+                    class="w-full rounded-xl bg-forest px-4 py-3 text-xs font-medium text-paper hover:bg-forest-dark disabled:opacity-40 cursor-pointer"
+                  >
+                    {{ journeys.isLoading() ? 'Placing object...' : 'Confirm private placement' }}
+                  </button>
+                </div>
+              } @else {
+                <div class="rounded-2xl border border-forest/30 bg-paper p-4 space-y-3.5">
+                  <div class="flex items-start justify-between gap-3">
+                    <div class="min-w-0 space-y-1">
+                      <span class="inline-block rounded-full bg-forest/15 px-2.5 py-0.5 text-[11px] font-medium text-forest">
+                        Private pickup active
+                      </span>
+                      <p class="text-lg font-serif text-ink">{{ round.Discovery.Object?.Title }}</p>
+                      <p class="text-xs text-ink-muted">
+                        {{ round.Discovery.Object?.CategoryLabel }} · {{ round.Discovery.CoarseRegionLabel }}
+                      </p>
+                    </div>
+
+                    @if (journey.Partner; as partner) {
+                      <div class="flex flex-col items-end shrink-0 gap-1">
+                        @if (partner.Photos.length > 0) {
+                          <img
+                            [src]="partner.Photos[0].Url"
+                            [alt]="partner.DisplayName"
+                            class="h-11 w-11 rounded-full object-cover border-2 border-forest/30"
+                          />
+                        } @else {
+                          <div class="h-11 w-11 rounded-full bg-forest/15 border border-sand flex items-center justify-center font-serif text-base text-forest">
+                            {{ getInitial(partner.DisplayName) }}
+                          </div>
+                        }
+                        <span class="text-[11px] text-ink-muted">For {{ partner.DisplayName }}</span>
+                      </div>
+                    }
+                  </div>
+
+                  @if (round.Discovery.Object?.Hint) {
+                    <p class="rounded-xl bg-paper-soft border border-sand/60 px-3 py-2 text-xs text-ink/90">
+                      Hint shared: {{ round.Discovery.Object?.Hint }}
+                    </p>
+                  }
+
+                  @if (round.Discovery.MyPlacementPhotoUrl; as photoUrl) {
+                    <div class="space-y-1">
+                      <img
+                        [src]="photoUrl"
+                        alt="Your private placement photo"
+                        class="h-36 w-full rounded-xl object-cover border border-sand"
+                      />
+                      <p class="text-[11px] text-ink-muted">
+                        Your private placement photo — stays hidden from {{ journey.Partner?.DisplayName ?? 'your partner' }}.
+                      </p>
+                    </div>
+                  }
+
+                  @if (activeRoundPin(); as pin) {
+                    <app-symbolon-map
+                      [pinnedPoint]="pin"
+                      [centerOn]="pin"
+                      [interactivePin]="false"
+                    />
+                  }
+
+                  <div class="flex items-center justify-between gap-2 text-[11px] text-ink-muted">
+                    <span>Waiting for {{ journey.Partner?.DisplayName ?? 'your partner' }} to submit Proof of Discovery.</span>
+                    @if (round.Discovery.ExpiresAt) {
+                      <span class="shrink-0">Open until {{ round.Discovery.ExpiresAt | date: 'mediumDate' }}</span>
+                    }
+                  </div>
+                </div>
+              }
+            } @else {
+              @if (round.Discovery === null || round.Discovery.Status === DiscoveryStatus.Draft) {
+                <div class="rounded-2xl border border-sand bg-paper p-4 flex items-center gap-3">
+                  @if (journey.Partner; as partner) {
+                    @if (partner.Photos.length > 0) {
+                      <img
+                        [src]="partner.Photos[0].Url"
+                        [alt]="partner.DisplayName"
+                        class="h-11 w-11 shrink-0 rounded-full object-cover border border-sand"
+                      />
+                    } @else {
+                      <div class="h-11 w-11 shrink-0 rounded-full bg-forest/15 border border-sand flex items-center justify-center font-serif text-base text-forest">
+                        {{ getInitial(partner.DisplayName) }}
+                      </div>
+                    }
+                  }
+                  <div class="space-y-0.5">
+                    <p class="text-xs font-medium text-ink">
+                      Waiting for {{ journey.Partner?.DisplayName ?? 'your partner' }}
+                    </p>
+                    <p class="text-xs text-ink-muted">
+                      They are preparing a private reciprocal object for you. Tap Refresh anytime to check.
+                    </p>
+                  </div>
+                </div>
+              } @else {
+                <div class="space-y-3">
+                  <div class="rounded-2xl border border-forest/25 bg-paper p-4 flex items-start justify-between gap-3">
+                    <div class="space-y-1 min-w-0">
+                      <span class="inline-block rounded-full bg-forest/15 px-2.5 py-0.5 text-[11px] font-medium text-forest">
+                        Ready to find
+                      </span>
+                      <p class="text-lg font-serif text-ink">{{ round.Discovery.Object?.Title }}</p>
+                      <p class="text-xs text-ink-muted">
+                        {{ round.Discovery.Object?.CategoryLabel }} · {{ round.Discovery.CoarseRegionLabel }}
+                      </p>
+                      @if (round.Discovery.Object?.Hint) {
+                        <p class="pt-1 text-xs text-ink/90">Hint: {{ round.Discovery.Object?.Hint }}</p>
+                      }
+                    </div>
+                    @if (journey.Partner; as partner) {
+                      @if (partner.Photos.length > 0) {
+                        <img
+                          [src]="partner.Photos[0].Url"
+                          [alt]="partner.DisplayName"
+                          class="h-11 w-11 shrink-0 rounded-full object-cover border-2 border-forest/30"
+                        />
+                      } @else {
+                        <div class="h-11 w-11 shrink-0 rounded-full bg-forest/15 border border-sand flex items-center justify-center font-serif text-base text-forest">
+                          {{ getInitial(partner.DisplayName) }}
+                        </div>
+                      }
+                    }
+                  </div>
+
+                  @if (round.Discovery.MyClaim; as claim) {
+                    @if (claim.Status === ClaimStatus.NeedsRetry) {
+                      <div class="rounded-xl border border-clay/50 bg-clay/10 p-3 text-xs text-ink">
+                        {{ claim.DecisionReason }} ({{ claim.RetryCount }} / {{ claim.MaxRetries }} retries used)
+                      </div>
+                    } @else if (claim.Status === ClaimStatus.ManualReview) {
+                      <div class="rounded-xl border border-forest/30 bg-forest/10 p-3 text-xs text-forest">
+                        Your reciprocal proof is queued for quick manual review.
+                      </div>
+                    } @else if (claim.Status === ClaimStatus.Rejected) {
+                      <div class="rounded-xl border border-clay/50 bg-clay/10 p-3 text-xs text-ink">
+                        {{ claim.DecisionReason }}
+                      </div>
+                    }
+                  }
+
+                  @if (activeRoundPin(); as pin) {
+                    <app-symbolon-map
+                      [pinnedPoint]="pin"
+                      [userPosition]="userPosition()"
+                      [centerOn]="pin"
+                      [interactivePin]="false"
+                    />
+                  }
+
+                  @if (canSubmitReciprocalClaim()) {
+                    <div class="flex flex-wrap gap-2">
+                      <button
+                        type="button"
+                        (click)="onCaptureGps()"
+                        [disabled]="isLocating() || journeys.isLoading() || isClaimLocked()"
+                        class="flex-1 rounded-xl border border-forest px-3 py-2.5 text-xs font-medium text-forest disabled:opacity-40 cursor-pointer"
+                      >
+                        {{ isLocating() ? 'Locating GPS...' : 'Capture live GPS' }}
+                      </button>
+                      @if (geo.supportsDevSimulation) {
+                        <button
+                          type="button"
+                          (click)="onSimulateGpsAtPin()"
+                          [disabled]="journeys.isLoading() || isClaimLocked()"
+                          class="rounded-xl border border-sand px-3 py-2.5 text-xs text-ink-muted cursor-pointer"
+                        >
+                          Dev: Simulate GPS at pin
+                        </button>
+                      }
+                    </div>
+
+                    @if (distanceToPinMeters() !== null) {
+                      <p [class]="isWithinRange() ? 'text-xs text-forest font-medium' : 'text-xs text-clay font-medium'">
+                        {{ distanceToPinMeters() }}m from pickup pin
+                      </p>
+                    }
+
+                    <app-camera-capture
+                      label="Fresh reciprocal discovery photograph (EXIF stripped)"
+                      helperText="Frame the object clearly at the spot before moving it."
+                      [disabled]="journeys.isLoading() || isClaimLocked()"
+                      (photoReady)="onPhotoReady($event)"
+                    />
+
+                    <button
+                      type="button"
+                      (click)="onSubmitReciprocalClaim()"
+                      [disabled]="journeys.isLoading() || isClaimLocked() || userPosition() === null || selectedPhoto() === null || !isWithinRange()"
+                      class="w-full rounded-xl bg-forest px-4 py-3 text-xs font-medium text-paper hover:bg-forest-dark disabled:opacity-40 cursor-pointer"
+                    >
+                      {{ journeys.isLoading() ? 'Verifying proof...' : 'Submit reciprocal discovery proof' }}
+                    </button>
+                  }
+                </div>
+              }
+            }
+          </div>
+        }
+
+        @if (journey.CompletedCyclesCount >= 1) {
+          <div class="border-t border-sand/60 pt-4 space-y-4">
+            <div class="space-y-1">
+              <p class="text-[11px] font-medium uppercase tracking-wider text-forest">
+                What would you like to do next?
+              </p>
+              <p class="text-xs text-ink-muted">
+                Every step from here is voluntary and requires mutual consent.
+              </p>
+            </div>
+
+            <div class="rounded-2xl border-2 border-forest/45 bg-paper overflow-hidden shadow-sm">
+              <div class="bg-forest px-4 py-3.5 text-paper flex items-center justify-between gap-3">
+                <div class="flex items-center gap-3 min-w-0">
+                  @if (journey.Partner; as partner) {
+                    @if (partner.Photos.length > 0) {
+                      <img
+                        [src]="partner.Photos[0].Url"
+                        [alt]="partner.DisplayName"
+                        class="h-10 w-10 shrink-0 rounded-full object-cover border-2 border-paper/60"
+                      />
+                    } @else {
+                      <div class="h-10 w-10 shrink-0 rounded-full bg-paper/20 border border-paper/40 flex items-center justify-center font-serif text-base text-paper">
+                        {{ getInitial(partner.DisplayName) }}
+                      </div>
+                    }
+                  }
+                  <div class="min-w-0">
+                    <p class="text-[10px] uppercase tracking-widest text-sand">Private Conversation</p>
+                    <h3 class="text-lg font-serif text-paper leading-snug">
+                      Let's talk
+                      @if (journey.Partner; as partner) {
+                        with {{ partner.DisplayName }}
+                      }
+                    </h3>
+                  </div>
+                </div>
+
+                @if (journey.Chat.CanUse) {
+                  <span class="shrink-0 rounded-full bg-paper px-2.5 py-0.5 text-[11px] font-semibold text-forest">
+                    Open
+                  </span>
+                } @else if (journey.Chat.CanConsent) {
+                  <span class="shrink-0 rounded-full bg-clay px-2.5 py-0.5 text-[11px] font-medium text-paper">
+                    Your turn
+                  </span>
+                } @else if (journey.Chat.MyConsented) {
+                  <span class="shrink-0 rounded-full bg-sand px-2.5 py-0.5 text-[11px] font-medium text-ink">
+                    Waiting
+                  </span>
+                } @else {
+                  <span class="shrink-0 rounded-full bg-paper/20 px-2.5 py-0.5 text-[11px] text-paper">
+                    Opt-in
+                  </span>
+                }
+              </div>
+
+              <div class="p-4 space-y-3 bg-forest/5">
+                @if (journey.Chat.CanUse) {
+                  @if (journeys.messages().length > 0) {
+                    <div class="max-h-60 overflow-y-auto space-y-2 rounded-xl bg-paper border border-sand/60 p-3">
+                      @for (msg of journeys.messages(); track msg.Uuid) {
+                        <div [class]="msg.IsMine ? 'flex justify-end' : 'flex justify-start'">
+                          <div
+                            [class]="
+                              msg.IsMine
+                                ? 'max-w-[82%] rounded-2xl bg-forest px-3.5 py-2 text-xs text-paper'
+                                : 'max-w-[82%] rounded-2xl border border-sand bg-paper-soft px-3.5 py-2 text-xs text-ink'
+                            "
+                          >
+                            <p class="whitespace-pre-wrap break-words">{{ msg.Body }}</p>
+                            @if (msg.CreatedAt) {
+                              <p [class]="msg.IsMine ? 'mt-1 text-[10px] text-paper/70' : 'mt-1 text-[10px] text-ink-muted'">
+                                {{ msg.SenderName }} · {{ msg.CreatedAt | date: 'shortTime' }}
+                              </p>
+                            }
+                          </div>
+                        </div>
+                      }
+                    </div>
+                  }
+
+                  @if (chatPolicyWarning(); as warning) {
+                    <div
+                      role="alert"
+                      class="rounded-xl border border-clay/60 bg-clay/15 px-3.5 py-2.5 text-xs font-medium text-ink"
+                    >
+                      {{ warning }}
+                    </div>
+                  }
+
+                  <form (ngSubmit)="onSendMessage()" class="flex gap-2">
+                    <input
+                      type="text"
+                      name="chatBody"
+                      maxlength="1000"
+                      [ngModel]="chatDraft()"
+                      (ngModelChange)="onChatDraftChange($event)"
+                      [disabled]="journeys.isSendingMessage()"
+                      class="flex-1 rounded-xl border border-forest/40 bg-paper px-3.5 py-2.5 text-xs text-ink focus:border-forest focus:outline-none"
+                      placeholder="Say hello — write a calm plain-text note..."
+                    />
+                    <button
+                      type="submit"
+                      [disabled]="journeys.isSendingMessage() || chatDraft().trim().length === 0"
+                      class="rounded-xl bg-forest px-4 py-2.5 text-xs font-medium text-paper hover:bg-forest-dark disabled:opacity-40 cursor-pointer"
+                    >
+                      Send
+                    </button>
+                  </form>
+
+                  <p class="text-[11px] text-ink-muted">
+                    Plain-text conversation, private to this journey. Sharing phone numbers, addresses, emails, handles, or links is not allowed.
+                  </p>
+                } @else {
+                  <div class="grid grid-cols-2 gap-2 text-xs">
+                    <div
+                      [class]="
+                        journey.Chat.MyConsented
+                          ? 'rounded-xl border border-forest/35 bg-forest/10 px-3 py-2 text-forest font-medium'
+                          : 'rounded-xl border border-sand bg-paper px-3 py-2 text-ink-muted'
+                      "
+                    >
+                      You · {{ journey.Chat.MyConsented ? 'Opted in' : 'Not yet opted in' }}
+                    </div>
+                    <div
+                      [class]="
+                        journey.Chat.PartnerConsented
+                          ? 'rounded-xl border border-forest/35 bg-forest/10 px-3 py-2 text-forest font-medium'
+                          : 'rounded-xl border border-sand bg-paper px-3 py-2 text-ink-muted'
+                      "
+                    >
+                      {{ journey.Partner?.DisplayName ?? 'Partner' }} ·
+                      {{ journey.Chat.PartnerConsented ? 'Opted in' : 'Pending' }}
+                    </div>
+                  </div>
+
+                  @if (journey.Chat.CanConsent) {
+                    <p class="text-xs text-ink/90">
+                      @if (journey.Chat.Proposed) {
+                        {{ journey.Partner?.DisplayName ?? 'Your partner' }} invited you to talk. Opt in below to unlock your private conversation.
+                      } @else {
+                        You completed a full reciprocal cycle together! Invite {{ journey.Partner?.DisplayName ?? 'your partner' }} to open plain-text chat.
+                      }
+                    </p>
+                    <button
+                      type="button"
+                      (click)="onConsentChat()"
+                      [disabled]="journeys.isLoading()"
+                      class="w-full rounded-xl bg-forest px-4 py-3 text-xs font-medium text-paper hover:bg-forest-dark disabled:opacity-40 transition-colors cursor-pointer"
+                    >
+                      {{ journey.Chat.Proposed ? 'Accept & open chat now' : 'Invite to talk' }}
+                    </button>
+                  } @else if (journey.Chat.MyConsented) {
+                    <p class="text-xs text-forest">
+                      Invitation sent — once {{ journey.Partner?.DisplayName ?? 'your partner' }} opts in, chat opens immediately.
+                    </p>
+                  } @else {
+                    <p class="text-xs text-ink-muted">
+                      Waiting for {{ journey.Partner?.DisplayName ?? 'the original issuer' }} to invite you to chat if they wish.
+                    </p>
+                  }
+                }
+              </div>
+            </div>
+
+            <div class="rounded-2xl border border-clay/45 bg-clay/5 p-4 space-y-3">
+              <div class="flex items-center justify-between gap-2">
+                <div>
+                  <p class="text-[10px] font-medium uppercase tracking-widest text-clay">Public Meeting</p>
+                  <h3 class="text-base font-serif text-ink">Find Me</h3>
+                </div>
+                @if (journey.CanProposePostCycle && !hasPendingMeeting() && !showFindMeComposer()) {
+                  <button
+                    type="button"
+                    (click)="showFindMeComposer.set(true)"
+                    class="rounded-xl bg-clay px-3.5 py-1.5 text-xs font-medium text-paper hover:opacity-90 cursor-pointer"
+                  >
+                    Propose meeting
+                  </button>
+                }
+              </div>
+
+              <p class="text-xs text-ink-muted">
+                Meet in person at an agreed public landmark and time — never live location sharing or home addresses.
+              </p>
+
+              @if (showFindMeComposer()) {
+                <div class="space-y-3 border-t border-clay/25 pt-3">
+                  <app-symbolon-map
+                    [pinnedPoint]="meetingPin()"
+                    [interactivePin]="true"
+                    (pinChanged)="onMeetingPinChanged($event)"
+                  />
+
+                  <form [formGroup]="meetingForm" (ngSubmit)="onProposeMeeting()" class="space-y-2.5">
+                    <input
+                      type="text"
+                      formControlName="placeLabel"
+                      maxlength="120"
+                      class="w-full rounded-xl border border-sand bg-paper px-3.5 py-2.5 text-xs text-ink focus:border-clay focus:outline-none"
+                      placeholder="Public place (e.g. Jardins do Palácio de Cristal fountain)"
+                    />
+                    <input
+                      type="datetime-local"
+                      formControlName="scheduledFor"
+                      class="w-full rounded-xl border border-sand bg-paper px-3.5 py-2.5 text-xs text-ink focus:border-clay focus:outline-none"
+                    />
+                    <input
+                      type="text"
+                      formControlName="note"
+                      maxlength="240"
+                      class="w-full rounded-xl border border-sand bg-paper px-3.5 py-2.5 text-xs text-ink focus:border-clay focus:outline-none"
+                      placeholder="Optional note (e.g. Coffee by the main entrance)"
+                    />
+                    <div class="flex gap-2">
+                      <button
+                        type="submit"
+                        [disabled]="journeys.isLoading() || meetingPin() === null"
+                        class="flex-1 rounded-xl bg-clay px-4 py-2.5 text-xs font-medium text-paper disabled:opacity-40 cursor-pointer"
+                      >
+                        Send Find Me invite
+                      </button>
+                      <button
+                        type="button"
+                        (click)="showFindMeComposer.set(false)"
+                        class="rounded-xl border border-sand bg-paper px-3 py-2.5 text-xs text-ink-muted cursor-pointer"
+                      >
+                        Cancel
+                      </button>
+                    </div>
+                  </form>
+                </div>
+              }
+
+              @for (meeting of journey.Meetings; track meeting.Uuid) {
+                <div class="rounded-xl border border-sand bg-paper p-3.5 space-y-2.5">
+                  <div class="flex items-start justify-between gap-2">
+                    <div class="min-w-0">
+                      <p class="text-sm font-medium text-ink">{{ meeting.PlaceLabel }}</p>
+                      @if (meeting.ScheduledFor) {
+                        <p class="text-xs text-clay font-medium">{{ meeting.ScheduledFor | date: 'medium' }}</p>
+                      }
+                      @if (meeting.Note) {
+                        <p class="mt-1 text-xs text-ink-muted">{{ meeting.Note }}</p>
+                      }
+                    </div>
+                    <span class="shrink-0 rounded-full bg-clay/15 px-2.5 py-0.5 text-[11px] font-medium text-clay">
+                      {{ formatMeetingStatus(meeting.Status) }}
+                    </span>
+                  </div>
+
+                  @if (meeting.Status === MeetingStatus.Proposed || meeting.Status === MeetingStatus.Accepted) {
+                    <app-symbolon-map
+                      [pinnedPoint]="{ Latitude: meeting.PublicLat, Longitude: meeting.PublicLng }"
+                      [centerOn]="{ Latitude: meeting.PublicLat, Longitude: meeting.PublicLng }"
+                      [interactivePin]="false"
+                    />
+                  }
+
+                  @if (meeting.Status === MeetingStatus.Proposed) {
+                    <div class="flex gap-2">
+                      @if (meeting.ProposedByMe) {
+                        <button
+                          type="button"
+                          (click)="onRespondMeeting(meeting.Uuid, 'cancel')"
+                          [disabled]="journeys.isLoading()"
+                          class="rounded-xl border border-sand px-3.5 py-2 text-xs text-ink-muted hover:text-ink cursor-pointer"
+                        >
+                          Cancel proposal
+                        </button>
+                      } @else {
+                        <button
+                          type="button"
+                          (click)="onRespondMeeting(meeting.Uuid, 'accept')"
+                          [disabled]="journeys.isLoading()"
+                          class="flex-1 rounded-xl bg-forest px-3.5 py-2 text-xs font-medium text-paper hover:bg-forest-dark cursor-pointer"
+                        >
+                          Accept meeting
+                        </button>
+                        <button
+                          type="button"
+                          (click)="onRespondMeeting(meeting.Uuid, 'decline')"
+                          [disabled]="journeys.isLoading()"
+                          class="rounded-xl border border-sand px-3.5 py-2 text-xs text-ink-muted hover:text-ink cursor-pointer"
+                        >
+                          Decline
+                        </button>
+                      }
+                    </div>
+                  }
+                </div>
+              }
+            </div>
+
+            @if (openRound() === null) {
+              <div class="rounded-2xl border border-sand/80 bg-paper p-4 space-y-2.5">
+                <div>
+                  <p class="text-[10px] font-medium uppercase tracking-widest text-ink-muted">Another Exchange</p>
+                  <h3 class="text-base font-serif text-ink">Discover more</h3>
+                </div>
+                @if (journey.CanStartNextCycle) {
+                  <p class="text-xs text-ink-muted">
+                    Keep discovering through objects by starting Cycle {{ journey.CompletedCyclesCount + 1 }}. Chat stays open.
+                  </p>
+                  <button
+                    type="button"
+                    (click)="onProposeNextCycle()"
+                    [disabled]="journeys.isLoading()"
+                    class="w-full rounded-xl border border-forest px-4 py-2.5 text-xs font-medium text-forest hover:bg-forest/5 disabled:opacity-40 cursor-pointer"
+                  >
+                    Propose Cycle {{ journey.CompletedCyclesCount + 1 }}
+                  </button>
+                } @else if (journey.CanAcceptNextCycle) {
+                  <p class="text-xs text-forest">
+                    {{ journey.Partner?.DisplayName ?? 'Your partner' }} proposed Cycle {{ journey.CompletedCyclesCount + 1 }}!
+                  </p>
+                  <button
+                    type="button"
+                    (click)="onAcceptNextCycle()"
+                    [disabled]="journeys.isLoading()"
+                    class="w-full rounded-xl bg-forest px-4 py-2.5 text-xs font-medium text-paper hover:bg-forest-dark disabled:opacity-40 cursor-pointer"
+                  >
+                    Accept Cycle {{ journey.CompletedCyclesCount + 1 }}
+                  </button>
+                } @else if (journey.NextCycleProposed) {
+                  <p class="text-xs text-forest">
+                    Cycle {{ journey.CompletedCyclesCount + 1 }} proposed — waiting for your partner to accept.
+                  </p>
+                } @else {
+                  <p class="text-xs text-ink-muted">
+                    Waiting for {{ journey.Partner?.DisplayName ?? 'the original issuer' }} to propose another cycle if desired.
+                  </p>
+                }
+              </div>
+            }
+          </div>
+        }
+
+        <div class="border-t border-sand/60 pt-3 flex items-center justify-end gap-2">
+          <button
+            type="button"
+            (click)="onPauseJourney()"
+            [disabled]="journeys.isLoading()"
+            class="rounded-lg border border-sand px-3 py-1.5 text-xs text-ink-muted hover:text-ink cursor-pointer"
+          >
+            Pause journey
+          </button>
+          <button
+            type="button"
+            (click)="onCloseJourney()"
+            [disabled]="journeys.isLoading()"
+            class="rounded-lg border border-clay/40 px-3 py-1.5 text-xs text-clay hover:bg-clay/10 cursor-pointer"
+          >
+            Close journey
+          </button>
+        </div>
+      }
+
+      @if (journey.Rounds.length > 0) {
+        <div class="border-t border-sand/60 pt-3 space-y-2.5">
+          <h3 class="text-xs font-sans font-semibold uppercase tracking-wider text-ink-muted">
+            Exchange timeline
+          </h3>
+          <ol class="space-y-2 text-xs">
+            @for (round of journey.Rounds; track round.Uuid) {
+              <li class="rounded-xl bg-paper px-3 py-2 space-y-1">
+                <div class="flex items-center justify-between gap-2">
+                  <span class="text-ink">
+                    <span class="font-medium">C{{ round.CycleNumber }}·R{{ round.RoundNumber }}</span>
+                    — {{ round.Discovery?.Object?.Title ?? 'Awaiting placement' }}
+                  </span>
+                  <span
+                    [class]="
+                      round.CompletedAt
+                        ? 'rounded-full bg-forest/15 px-2 py-0.5 text-[10px] font-medium text-forest'
+                        : 'rounded-full bg-clay/15 px-2 py-0.5 text-[10px] font-medium text-clay'
+                    "
+                  >
+                    {{ round.CompletedAt ? 'Found' : 'In progress' }}
+                  </span>
+                </div>
+                <p class="text-[11px] text-ink-muted">
+                  {{ round.IssuerName }} → {{ round.DesignatedSeekerName }}
+                  @if (round.Discovery?.Object?.CategoryLabel) {
+                    · {{ round.Discovery?.Object?.CategoryLabel }}
+                  }
+                </p>
+                @if (round.Discovery?.Interpretation; as interp) {
+                  <p class="text-[11px] text-ink/85 italic">"{{ interp.ResponseText }}"</p>
+                }
+              </li>
+            }
+          </ol>
+        </div>
+      }
+    </div>
+  } @else if (!journeys.isLoading()) {
+    <div class="rounded-2xl border border-sand/70 bg-paper-soft p-6 text-center space-y-3">
+      <p class="font-serif text-lg text-ink">No journeys yet.</p>
+      <p class="text-xs text-ink-muted">
+        Find an object on Discover &amp; Seek, or accept a finder's discovery on Issue to start a private reciprocal journey.
+      </p>
+      <div class="flex justify-center gap-2.5">
+        <a
+          routerLink="/discover"
+          class="rounded-xl bg-forest px-4 py-2.5 text-xs font-medium text-paper hover:bg-forest-dark transition-colors"
+        >
+          Discover
+        </a>
+        <a
+          routerLink="/issue"
+          class="rounded-xl border border-forest px-4 py-2.5 text-xs font-medium text-forest hover:bg-forest/5 transition-colors"
+        >
+          Issue
+        </a>
+      </div>
+    </div>
+  }
+</section>
