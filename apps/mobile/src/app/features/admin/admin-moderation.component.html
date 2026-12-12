@@ -1,0 +1,177 @@
+<section class="pt-3 space-y-6">
+  <div class="space-y-1.5">
+    <span class="inline-block rounded-full bg-clay/15 px-3 py-0.5 text-[11px] font-medium uppercase tracking-wider text-clay">
+      Moderation Queue
+    </span>
+    <h1 class="text-2xl text-ink">Human review</h1>
+    <p class="text-xs text-ink-muted">
+      Compare uncertain Proof-of-Discovery claims side-by-side and inspect flagged placements.
+    </p>
+  </div>
+
+  @if (statusBanner(); as message) {
+    <div class="rounded-xl border border-forest/30 bg-forest/10 px-4 py-3 text-sm text-forest">
+      {{ message }}
+    </div>
+  }
+
+  @if (discoveries.errorMessage(); as error) {
+    <div role="alert" class="rounded-xl border border-clay/40 bg-clay/10 px-4 py-3 text-sm text-ink">
+      {{ error }}
+    </div>
+  }
+
+  <div class="space-y-3">
+    <h2 class="text-lg text-ink">
+      PoD claims needing review ({{ discoveries.pendingClaims().length }})
+    </h2>
+
+    @if (discoveries.pendingClaims().length === 0) {
+      <div class="rounded-2xl border border-sand/70 bg-paper-soft p-5 text-center text-xs text-ink-muted">
+        No uncertain Proof-of-Discovery claims waiting for review.
+      </div>
+    } @else {
+      @for (claim of discoveries.pendingClaims(); track claim.ClaimUuid) {
+        <article class="rounded-2xl border border-sand/70 bg-paper-soft p-4 space-y-3">
+          <div>
+            <h3 class="text-base text-ink">{{ claim.ObjectTitle }}</h3>
+            <p class="text-xs text-ink-muted">
+              {{ claim.ObjectCategoryLabel }} · {{ claim.CoarseRegionLabel }}
+            </p>
+            <p class="text-xs text-ink-muted">
+              Issuer: {{ claim.Issuer?.DisplayName ?? '—' }} → Seeker: {{ claim.Seeker?.DisplayName ?? '—' }}
+            </p>
+          </div>
+
+          <div class="grid grid-cols-2 gap-2">
+            <div class="space-y-1">
+              <p class="text-[11px] font-medium uppercase tracking-wider text-ink-muted">Issuer reference</p>
+              @if (claim.IssuerPhotoUrl) {
+                <img
+                  [src]="claim.IssuerPhotoUrl"
+                  alt="Issuer reference evidence"
+                  class="h-36 w-full rounded-xl object-cover border border-sand"
+                />
+              }
+            </div>
+            <div class="space-y-1">
+              <p class="text-[11px] font-medium uppercase tracking-wider text-ink-muted">Seeker snapshot</p>
+              @if (claim.SeekerPhotoUrl) {
+                <img
+                  [src]="claim.SeekerPhotoUrl"
+                  alt="Seeker fresh evidence"
+                  class="h-36 w-full rounded-xl object-cover border border-sand"
+                />
+              }
+            </div>
+          </div>
+
+          <div class="rounded-xl bg-paper px-3 py-2 text-[11px] text-ink-muted space-y-0.5">
+            <p>
+              Score: <strong class="text-ink">{{ getMetric(claim.EvaluationSummary, 'total_score') }}</strong>
+              · Object: {{ getMetric(claim.EvaluationSummary, 'object_score') }}
+              · Scene: {{ getMetric(claim.EvaluationSummary, 'scene_score') }}
+              · GPS: {{ claim.DistanceToPinMeters ?? '—' }}m (±{{ claim.GpsAccuracyMeters ?? '—' }}m)
+            </p>
+            @if (claim.DecisionReason) {
+              <p>{{ claim.DecisionReason }}</p>
+            }
+          </div>
+
+          <div class="space-y-2">
+            <input
+              type="text"
+              maxlength="300"
+              placeholder="Rejection reason (required only if rejecting)"
+              [value]="getReason(claim.ClaimUuid)"
+              (input)="onReasonInput(claim.ClaimUuid, $event)"
+              class="w-full rounded-xl border border-sand bg-paper px-3 py-2 text-xs text-ink focus:border-forest focus:outline-none"
+            />
+            <div class="grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                (click)="onApproveClaim(claim.ClaimUuid)"
+                [disabled]="discoveries.isLoading()"
+                class="rounded-xl bg-forest px-4 py-2.5 text-xs font-medium text-paper hover:bg-forest-dark cursor-pointer"
+              >
+                Approve find
+              </button>
+              <button
+                type="button"
+                (click)="onRejectClaim(claim.ClaimUuid)"
+                [disabled]="discoveries.isLoading()"
+                class="rounded-xl border border-clay px-4 py-2.5 text-xs font-medium text-clay hover:bg-clay/10 cursor-pointer"
+              >
+                Reject & suspend
+              </button>
+            </div>
+          </div>
+        </article>
+      }
+    }
+  </div>
+
+  @if (discoveries.pendingModeration().length > 0) {
+    <div class="space-y-3 pt-2">
+      <h2 class="text-lg text-ink">
+        Flagged placements ({{ discoveries.pendingModeration().length }})
+      </h2>
+
+      @for (item of discoveries.pendingModeration(); track item.Uuid) {
+        <article class="rounded-2xl border border-sand/70 bg-paper-soft p-4 space-y-3">
+          <div>
+            <h3 class="text-base text-ink">{{ item.Object?.Title }}</h3>
+            <p class="text-xs text-ink-muted">
+              {{ item.Object?.CategoryLabel }} · {{ item.CoarseRegionLabel }}
+              @if (item.PinnedLat !== null && item.PinnedLng !== null) {
+                · Pin ({{ item.PinnedLat }}, {{ item.PinnedLng }})
+              }
+            </p>
+          </div>
+
+          @if (item.PlacementEvidence; as evidence) {
+            <div class="space-y-1.5">
+              <img
+                [src]="evidence.PhotoUrl"
+                alt="Private placement evidence"
+                class="h-44 w-full rounded-xl object-cover border border-sand"
+              />
+              <p class="text-xs text-ink-muted">
+                Distance to pin: {{ evidence.DistanceToPinMeters }}m · GPS accuracy: ±{{ evidence.GpsAccuracyMeters }}m
+              </p>
+            </div>
+          }
+
+          <div class="space-y-2 pt-1">
+            <input
+              type="text"
+              maxlength="300"
+              placeholder="Rejection reason (required only if rejecting)"
+              [value]="getReason(item.Uuid)"
+              (input)="onReasonInput(item.Uuid, $event)"
+              class="w-full rounded-xl border border-sand bg-paper px-3 py-2 text-xs text-ink focus:border-forest focus:outline-none"
+            />
+            <div class="grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                (click)="onApprove(item.Uuid)"
+                [disabled]="discoveries.isLoading()"
+                class="rounded-xl bg-forest px-4 py-2.5 text-xs font-medium text-paper hover:bg-forest-dark cursor-pointer"
+              >
+                Approve & release
+              </button>
+              <button
+                type="button"
+                (click)="onReject(item.Uuid)"
+                [disabled]="discoveries.isLoading()"
+                class="rounded-xl border border-clay px-4 py-2.5 text-xs font-medium text-clay hover:bg-clay/10 cursor-pointer"
+              >
+                Reject
+              </button>
+            </div>
+          </div>
+        </article>
+      }
+    </div>
+  }
+</section>

@@ -25,3 +25,7 @@
     font-family: var(--font-serif);
   }
 }
+
+.leaflet-tile-pane {
+  filter: sepia(0.14) saturate(0.85) contrast(0.96);
+}

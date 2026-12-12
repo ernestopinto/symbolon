@@ -1,0 +1,357 @@
+<section class="pt-3 space-y-5">
+  <div class="space-y-1.5">
+    <span class="inline-block rounded-full bg-forest/10 px-3 py-0.5 text-[11px] font-medium uppercase tracking-wider text-forest">
+      Discovery Available
+    </span>
+    <h1 class="text-3xl text-ink leading-tight">Something is waiting.</h1>
+    <p class="text-sm text-ink-muted">
+      Search safely at your own pace. You can withdraw at any time.
+    </p>
+  </div>
+
+  @if (statusBanner(); as banner) {
+    <div class="rounded-xl border border-forest/30 bg-forest/10 px-4 py-3 text-sm text-forest">
+      {{ banner }}
+    </div>
+  }
+
+  @if (seeker.errorMessage(); as error) {
+    <div role="alert" class="rounded-xl border border-clay/40 bg-clay/10 px-4 py-3 text-sm text-ink">
+      {{ error }}
+    </div>
+  }
+
+  @if (journeys.errorMessage(); as jError) {
+    <div role="alert" class="rounded-xl border border-clay/40 bg-clay/10 px-4 py-3 text-sm text-ink">
+      {{ jError }}
+    </div>
+  }
+
+  @if (gpsError(); as geoErr) {
+    <div role="alert" class="rounded-xl border border-clay/40 bg-clay/10 px-4 py-3 text-sm text-ink">
+      {{ geoErr }}
+    </div>
+  }
+
+  @if (seeker.activeSearches().length > 1) {
+    <div class="flex flex-wrap gap-2">
+      @for (item of seeker.activeSearches(); track item.EntryUuid) {
+        <button
+          type="button"
+          (click)="onSelectActiveSearch(item.EntryUuid)"
+          [class]="
+            focusedSearch()?.EntryUuid === item.EntryUuid
+              ? 'rounded-full bg-forest px-3 py-1.5 text-xs font-medium text-paper cursor-pointer'
+              : 'rounded-full border border-sand bg-paper-soft px-3 py-1.5 text-xs text-ink-muted cursor-pointer'
+          "
+        >
+          {{ item.Discovery?.Object?.Title }}
+        </button>
+      }
+    </div>
+  }
+
+  @if (focusedSearch(); as active) {
+    @if (active.Discovery; as disc) {
+      <div class="rounded-2xl border border-sand/70 bg-paper-soft p-5 space-y-4">
+        <div class="flex items-start justify-between gap-3">
+          <div class="flex items-start gap-3 min-w-0">
+            @if (disc.Issuer; as issuer) {
+              @if (issuer.Photos.length > 0) {
+                <img
+                  [src]="issuer.Photos[0].Url"
+                  [alt]="issuer.DisplayName"
+                  class="h-11 w-11 shrink-0 rounded-full object-cover border border-sand"
+                />
+              } @else {
+                <div
+                  class="h-11 w-11 shrink-0 rounded-full bg-forest/15 border border-sand flex items-center justify-center font-serif text-base text-forest"
+                >
+                  {{ getInitial(issuer.DisplayName) }}
+                </div>
+              }
+            }
+            <div class="min-w-0">
+              <span class="inline-block rounded-full bg-forest/10 px-2.5 py-0.5 text-xs font-medium text-forest">
+                {{ disc.CoarseRegionLabel }}
+              </span>
+              <h2 class="mt-1.5 text-xl text-ink">{{ disc.Object?.Title }}</h2>
+              <p class="text-xs text-ink-muted">
+                {{ disc.Object?.CategoryLabel }}
+                @if (disc.Issuer; as issuer) {
+                  · Issued by {{ issuer.DisplayName }}, {{ issuer.Age }}
+                }
+              </p>
+            </div>
+          </div>
+
+          <button
+            type="button"
+            (click)="onWithdraw(disc.Uuid)"
+            [disabled]="isControlsDisabled()"
+            class="shrink-0 rounded-lg border border-sand px-3 py-1.5 text-xs text-ink-muted hover:text-ink disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+          >
+            Withdraw
+          </button>
+        </div>
+
+        @if (disc.Object?.Hint) {
+          <p class="rounded-xl bg-paper px-3.5 py-2.5 text-xs text-ink/90">
+            Hint: {{ disc.Object?.Hint }}
+          </p>
+        }
+
+        @if (active.MyClaim; as claim) {
+          @if (claim.Status === ClaimStatus.NeedsRetry) {
+            <div class="rounded-xl border border-clay/50 bg-clay/10 px-3.5 py-3 space-y-1 text-xs text-ink">
+              <p class="font-medium text-clay">
+                Please retake your photo ({{ claim.RetryCount }} of {{ claim.MaxRetries }} retries used)
+              </p>
+              <p>{{ claim.DecisionReason }}</p>
+            </div>
+          } @else if (claim.Status === ClaimStatus.ManualReview) {
+            <div class="rounded-xl border border-forest/30 bg-forest/10 px-3.5 py-3 text-xs text-forest">
+              Your proof is currently under quick manual review. No need to resubmit — we will update your status shortly.
+            </div>
+          } @else if (claim.Status === ClaimStatus.Rejected) {
+            <div class="rounded-xl border border-clay/50 bg-clay/10 px-3.5 py-3 text-xs text-ink">
+              {{ claim.DecisionReason }}
+            </div>
+          }
+        } @else if (disc.Status === DiscoveryStatus.ClaimPending) {
+          <div class="rounded-xl border border-clay/40 bg-clay/10 px-3.5 py-2.5 text-xs text-ink">
+            Another seeker's proof is currently being verified — claims are paused briefly.
+          </div>
+        }
+
+        @if (focusedPin(); as pin) {
+          <app-symbolon-map
+            [pinnedPoint]="pin"
+            [userPosition]="userPosition()"
+            [centerOn]="pin"
+            [interactivePin]="false"
+          />
+
+          <div class="rounded-xl bg-paper px-3.5 py-2.5 text-xs flex items-center justify-between gap-2">
+            <span class="text-ink-muted">
+              Pickup pin unlocked ({{ pin.Latitude }}, {{ pin.Longitude }})
+            </span>
+            @if (distanceToPinMeters() !== null) {
+              <span [class]="isWithinClaimRange() ? 'text-forest font-medium' : 'text-clay font-medium'">
+                {{ distanceToPinMeters() }}m away
+              </span>
+            }
+          </div>
+        }
+
+        @if (canSubmitProof()) {
+          <div class="border-t border-sand/60 pt-4 space-y-4">
+            <div class="space-y-1">
+              <h3 class="text-base text-ink">Did you find it?</h3>
+              <p class="text-xs text-ink-muted">
+                Capture a fresh snapshot at the spot before moving the object. Raw photos are never shared with the issuer.
+              </p>
+            </div>
+
+            <div class="flex flex-wrap gap-2">
+              <button
+                type="button"
+                (click)="onCaptureGps()"
+                [disabled]="isLocating() || isControlsDisabled()"
+                class="flex-1 rounded-xl border border-forest px-3.5 py-2.5 text-xs font-medium text-forest hover:bg-forest/5 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+              >
+                @if (isLocating()) {
+                  Locating GPS...
+                } @else {
+                  Capture live GPS
+                }
+              </button>
+
+              @if (geo.supportsDevSimulation) {
+                <button
+                  type="button"
+                  (click)="onSimulateGpsAtPin()"
+                  [disabled]="isControlsDisabled()"
+                  class="rounded-xl border border-sand px-3.5 py-2.5 text-xs text-ink-muted hover:text-ink disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+                >
+                  Dev: Simulate GPS at pin
+                </button>
+              }
+            </div>
+
+            @if (userPosition(); as pos) {
+              <p class="text-xs text-forest">
+                GPS ready (±{{ pos.AccuracyMeters }}m)
+                @if (pos.IsSimulated) {
+                  — dev simulation
+                }
+              </p>
+            }
+
+            <app-camera-capture
+              label="Fresh discovery photograph (EXIF stripped)"
+              helperText="Hold steady and frame the object clearly from an approximate angle."
+              [disabled]="isControlsDisabled()"
+              (photoReady)="onPhotoReady($event)"
+            />
+
+            <button
+              type="button"
+              (click)="onSubmitClaim()"
+              [disabled]="isSubmitDisabled()"
+              class="w-full rounded-xl bg-forest px-5 py-3.5 text-sm font-medium text-paper hover:bg-forest-dark disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer"
+            >
+              @if (seeker.isLoading()) {
+                Evaluating GPS & photograph...
+              } @else if (active.MyClaim?.Status === ClaimStatus.NeedsRetry) {
+                Submit retry photograph
+              } @else {
+                Submit discovery proof
+              }
+            </button>
+          </div>
+        }
+      </div>
+    }
+  } @else if (!seeker.isLoading()) {
+    <div class="rounded-2xl border border-sand/70 bg-paper-soft p-6 text-center space-y-3">
+      <p class="font-serif text-lg text-ink">No active searches right now.</p>
+      <p class="text-xs text-ink-muted">
+        Browse open objects on Discover and tap "Join search" to unlock a pickup pin here.
+      </p>
+      <a
+        routerLink="/discover"
+        class="inline-block rounded-xl bg-forest px-5 py-2.5 text-xs font-medium text-paper hover:bg-forest-dark transition-colors"
+      >
+        Explore discoveries
+      </a>
+    </div>
+  }
+
+  @if (seeker.pastSearches().length > 0) {
+    <div class="space-y-3 pt-2">
+      <h2 class="text-lg text-ink">Recent discoveries</h2>
+
+      @for (past of seeker.pastSearches(); track past.EntryUuid) {
+        <article class="rounded-2xl border border-sand/70 bg-paper-soft p-4 space-y-2.5">
+          <div class="flex items-start justify-between gap-3">
+            <div class="min-w-0">
+              <span
+                [class]="
+                  past.EntryStatus === DiscoveryEntryStatus.ClosedWinner
+                    ? 'inline-block rounded-full bg-forest/15 px-2.5 py-0.5 text-[11px] font-medium text-forest'
+                    : 'inline-block rounded-full bg-sand/50 px-2.5 py-0.5 text-[11px] text-ink-muted'
+                "
+              >
+                {{ formatPastStatus(past.EntryStatus) }}
+              </span>
+              <h3 class="mt-1.5 text-base text-ink">{{ past.Discovery?.Object?.Title }}</h3>
+              <p class="text-xs text-ink-muted">
+                {{ past.Discovery?.CoarseRegionLabel }}
+                @if (past.Discovery?.Issuer; as issuer) {
+                  · Issued by {{ issuer.DisplayName }}, {{ issuer.Age }}
+                }
+              </p>
+              @if (past.Discovery?.Issuer?.Interests?.length) {
+                <p class="mt-0.5 text-[11px] text-ink-muted">
+                  {{ past.Discovery?.Issuer?.Interests?.join(' · ') }}
+                </p>
+              }
+            </div>
+
+            @if (past.Discovery?.Issuer; as issuer) {
+              @if (issuer.Photos.length > 0) {
+                <div class="flex -space-x-2 shrink-0">
+                  @for (photo of issuer.Photos; track photo.Uuid) {
+                    <img
+                      [src]="photo.Url"
+                      [alt]="issuer.DisplayName"
+                      class="h-12 w-12 rounded-full object-cover border-2 border-paper-soft"
+                    />
+                  }
+                </div>
+              } @else {
+                <div
+                  class="h-12 w-12 shrink-0 rounded-full bg-forest/15 border border-sand flex items-center justify-center font-serif text-lg text-forest"
+                >
+                  {{ getInitial(issuer.DisplayName) }}
+                </div>
+              }
+            }
+          </div>
+
+          @if (past.EntryStatus === DiscoveryEntryStatus.ClosedWinner && past.Discovery; as disc) {
+            @if (disc.Status === DiscoveryStatus.AwaitingInterpretation) {
+              <div class="border-t border-sand/60 pt-3 space-y-2.5">
+                <div class="flex items-center justify-between gap-2">
+                  <label
+                    [attr.for]="'interp-' + disc.Uuid"
+                    class="text-xs font-medium text-forest"
+                  >
+                    What does this object tell you about its issuer?
+                  </label>
+                  <span class="text-[11px] text-ink-muted">
+                    {{ getInterpretationDraft(disc.Uuid).length }} / 200
+                  </span>
+                </div>
+                <textarea
+                  [id]="'interp-' + disc.Uuid"
+                  rows="3"
+                  maxlength="200"
+                  [ngModel]="getInterpretationDraft(disc.Uuid)"
+                  (ngModelChange)="onInterpretationChange(disc.Uuid, $event)"
+                  (blur)="onInterpretationBlur(disc.Uuid)"
+                  [disabled]="journeys.isLoading()"
+                  class="w-full rounded-xl border border-sand bg-paper px-3.5 py-2.5 text-sm text-ink focus:border-forest focus:outline-none disabled:opacity-50"
+                  placeholder="Share a short reflection (links, handles, emails, and phone numbers are auto-filtered)."
+                ></textarea>
+                @if (interpretationFilterNote(); as filterNote) {
+                  <p class="text-[11px] text-clay">{{ filterNote }}</p>
+                }
+                <button
+                  type="button"
+                  (click)="onSubmitInterpretation(disc.Uuid)"
+                  [disabled]="journeys.isLoading() || getInterpretationDraft(disc.Uuid).trim().length < 3"
+                  class="w-full rounded-xl bg-forest px-4 py-2.5 text-xs font-medium text-paper hover:bg-forest-dark disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer"
+                >
+                  @if (journeys.isLoading()) {
+                    Sending interpretation...
+                  } @else {
+                    Send interpretation
+                  }
+                </button>
+              </div>
+            } @else if (disc.Status === DiscoveryStatus.AwaitingIssuerDecision) {
+              <div class="border-t border-sand/60 pt-2.5 space-y-1.5">
+                @if (disc.Interpretation; as interp) {
+                  <p class="rounded-xl bg-paper px-3.5 py-2 text-xs text-ink italic">
+                    "{{ interp.ResponseText }}"
+                  </p>
+                }
+                <p class="text-xs text-forest">
+                  Waiting for {{ disc.Issuer?.DisplayName ?? 'the issuer' }} to accept or close this discovery.
+                </p>
+              </div>
+            } @else if (disc.Status === DiscoveryStatus.Accepted) {
+              <div class="border-t border-sand/60 pt-2.5 flex items-center justify-between gap-3">
+                <p class="text-xs text-forest">
+                  Journey started! It's now your turn to leave an object for {{ disc.Issuer?.DisplayName ?? 'your partner' }}.
+                </p>
+                <a
+                  routerLink="/journeys"
+                  class="shrink-0 rounded-xl bg-forest px-3.5 py-2 text-xs font-medium text-paper hover:bg-forest-dark transition-colors"
+                >
+                  Open Journeys
+                </a>
+              </div>
+            } @else if (disc.Status === DiscoveryStatus.Dismissed) {
+              <p class="border-t border-sand/60 pt-2.5 text-xs text-ink-muted">
+                This discovery closed without starting a journey. The object is yours to keep.
+              </p>
+            }
+          }
+        </article>
+      }
+    </div>
+  }
+</section>
